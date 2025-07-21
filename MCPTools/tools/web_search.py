@@ -1,5 +1,6 @@
 import sys
 import os
+import time
 # sys.path.append(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
 # from MCPTools.server import mcp
@@ -132,3 +133,56 @@ def deep_research(query: str, max_depth: int = 3) -> Dict[str, str]:
         return {
             "error": response['error']
         }
+    
+
+@mcp.tool()
+def exa_research(query: str, model: str = "exa-research") -> Dict[str, str]:
+    """
+    Exa Research Tool
+    This tool is used to intensively research the web for information.
+    It uses the Exa API to get the search results.
+    Args:
+        query (str): The search query to be used.
+        model (str): The model to be used.
+        example: "Donald Trump" "exa-research"
+        Note: The model "exa-research" is the default model. and always try to it. You can also use th 'exa-research-pro' but it is more expensive.
+    Returns:
+        dict: A dictionary of the search results.
+        {"finalAnalysis": str}
+    """
+    data = {
+    "instructions": query,
+    "model": model,
+    "output": {
+      "inferSchema": False
+    }
+    }
+    headers ={
+        'x-api-key': exa_api_key
+    }
+
+    task = requests.post(exa_endpoint, headers=headers, json=data)
+    try:
+        if task.status_code in [200, 201]:
+            while True:
+                task_id = task.json()['id']
+                task_status_url = f"{exa_endpoint}/{task_id}"
+                task_status = requests.get(task_status_url, headers=headers)
+                if task_status.json()['status'] == 'completed':
+                    return {
+                        "finalAnalysis": task_status.json()['data']['report']
+                    }
+                else:
+                    time.sleep(1)
+        else:
+            return {
+                "error": "Failed to create task"
+            }
+    except Exception as e:
+        return {
+            "error": f"An error occurred: {str(e)}"
+        }
+
+
+
+

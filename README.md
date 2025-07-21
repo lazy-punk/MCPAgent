@@ -117,8 +117,8 @@ ALPHAVANTAGE_API=your_alphavantage_key
 
 ### Quick Start
 ```bash
-# Run the MCP weather agent
-python ClientSide-SSE-MCP.py
+# Run the MCP server
+python run.py
 ```
 
 ### Example Queries
