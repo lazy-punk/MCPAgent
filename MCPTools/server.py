@@ -1,16 +1,16 @@
+import os
+
 from mcp.server.fastmcp import FastMCP
 
 mcp = FastMCP(
     name="mcp_tools",
     instructions="You are a helpful assistant that can answer questions and help with tasks.",
-    host="127.0.0.1",
-    port=8000
+    host=os.getenv("MCP_HOST", "127.0.0.1"),
+    port=int(os.getenv("MCP_PORT", "8000")),
     # stateless_http=True
 )
 
 # Import all tools to register them with MCP
-import sys
-import os
 # sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 # from .tools.ping import *
