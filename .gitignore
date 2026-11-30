@@ -18,3 +18,4 @@ __pycache__/
 .env.production.local
 .env.development
 .env.test
+runner.py

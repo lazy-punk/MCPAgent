@@ -3,6 +3,7 @@ mcp>=1.10.1
 fastmcp>=2.10.1
 groq>=0.29.0
 openai>=1.93.0
+langfuse>=5.0.0
 
 # Data processing and ML
 pandas>=2.3.0
