@@ -5,6 +5,13 @@ groq>=0.29.0
 openai>=1.93.0
 langfuse>=5.0.0
 
+# LangChain/LangGraph agent
+langchain-core>=0.3.86
+langchain-groq>=1.0.0
+langchain-mcp-adapters>=0.3.2
+langgraph>=1.0.2
+rich>=14.2.0
+
 # Data processing and ML
 pandas>=2.3.0
 joblib>=1.5.1
