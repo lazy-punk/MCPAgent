@@ -2,7 +2,8 @@
 
 Required environment variables:
 
-    GROQ_API_KEY or GROQ_API_KEY_2
+    GROQ_API_KEY_1, GROQ_API_KEY_2, and/or GROQ_API_KEY_3
+    (GROK_API_KEY_{i} aliases and GROQ_API_KEY are also supported)
     SLACK_BOT_TOKEN       # xoxb-...
     SLACK_APP_TOKEN       # xapp-..., with connections:write
 
@@ -22,6 +23,7 @@ from datetime import datetime
 from pathlib import Path
 
 from dotenv import load_dotenv
+from pydantic import SecretStr
 from langchain_core.messages import AIMessage, SystemMessage, ToolMessage, trim_messages
 from langchain_groq import ChatGroq
 from langchain_mcp_adapters.client import MultiServerMCPClient
@@ -110,7 +112,7 @@ def _flatten_tool_messages(messages: list) -> list:
     return flattened
 
 
-def build_graph(tools, llm):
+def build_graph(tools, llm, checkpointer=None):
     """Build the same agent/tool graph used by the CLI agent."""
     llm_with_tools = llm.bind_tools(tools)
 
@@ -132,7 +134,7 @@ def build_graph(tools, llm):
     builder.add_edge(START, "agent")
     builder.add_conditional_edges("agent", tools_condition)
     builder.add_edge("tools", "agent")
-    return builder.compile(checkpointer=MemorySaver())
+    return builder.compile(checkpointer=checkpointer or MemorySaver())
 
 
 def create_langfuse_handler():
@@ -187,8 +189,12 @@ async def run_agent(graph, user_text: str, event: dict, langfuse_handler=None) -
     return final_text(result)
 
 
-def create_slack_app(graph, langfuse_handler=None):
-    """Create the Slack Bolt app and register mention/DM listeners."""
+def create_slack_app(graphs, langfuse_handler=None):
+    """Create the Slack Bolt app and register mention/DM listeners.
+
+    ``graphs`` are ordered by API-key priority. If a model request fails,
+    the same Slack request is retried with the next graph/API key.
+    """
     if AsyncApp is None:
         raise RuntimeError(
             f"Slack dependencies could not be imported: {SLACK_IMPORT_ERROR}. "
@@ -196,15 +202,28 @@ def create_slack_app(graph, langfuse_handler=None):
         )
 
     app = AsyncApp(token=os.environ["SLACK_BOT_TOKEN"])
+    if not graphs:
+        raise ValueError("At least one agent graph is required.")
 
     async def respond(event, say, text: str):
         thread_ts = event.get("thread_ts") or event.get("ts")
-        try:
-            answer = await run_agent(graph, text, event, langfuse_handler)
-        except GraphRecursionError:
-            answer = "I stopped because this request took too many tool steps. Please try a simpler question."
-        except Exception as exc:
-            answer = f"I could not complete that request: {type(exc).__name__}: {exc}"
+        answer = None
+        last_error = None
+        for graph in graphs:
+            try:
+                answer = await run_agent(graph, text, event, langfuse_handler)
+                break
+            except GraphRecursionError:
+                answer = "I stopped because this request took too many tool steps. Please try a simpler question."
+                break
+            except Exception as exc:
+                # A failed provider request should not make the user retry manually.
+                # Continue with the next configured API key; the final error is
+                # reported only if every key fails.
+                last_error = exc
+
+        if answer is None:
+            answer = f"I could not complete that request: {type(last_error).__name__}: {last_error}"
         await say(
             text=answer[:3000],                              # fallback for notifications
             blocks=[{"type": "markdown", "text": answer}],   # the formatted version
@@ -227,6 +246,23 @@ def create_slack_app(graph, langfuse_handler=None):
     return app
 
 
+def configured_groq_api_keys() -> list[str]:
+    """Return configured Groq keys in deterministic fallback order."""
+    keys = []
+    for index in range(1, 4):
+        for prefix in ("GROQ", "GROK"):
+            key = os.getenv(f"{prefix}_API_KEY_{index}")
+            if key and key not in keys:
+                keys.append(key)
+
+    # Keep compatibility with the original single-key configuration.
+    for name in ("GROQ_API_KEY", "GROK_API_KEY"):
+        key = os.getenv(name)
+        if key and key not in keys:
+            keys.append(key)
+    return keys
+
+
 async def main(model_name: str) -> None:
     if AsyncSocketModeHandler is None:
         sys.exit(
@@ -234,22 +270,35 @@ async def main(model_name: str) -> None:
             "Install the dependencies from requirements.slack.txt before running this file."
         )
 
-    groq_key = os.getenv("GROQ_API_KEY") or os.getenv("GROQ_API_KEY_2")
-    if not groq_key:
-        sys.exit("Set GROQ_API_KEY or GROQ_API_KEY_2 in your .env file.")
+    groq_keys = configured_groq_api_keys()
+    if not groq_keys:
+        sys.exit(
+            "Set GROQ_API_KEY_1..3 (or GROK_API_KEY_1..3) in your .env file."
+        )
     if not os.getenv("SLACK_BOT_TOKEN"):
         sys.exit("Set SLACK_BOT_TOKEN in your .env file.")
     if not os.getenv("SLACK_APP_TOKEN"):
         sys.exit("Set SLACK_APP_TOKEN in your .env file.")
-    api_key = os.getenv("GROQ_API_KEY") or os.getenv("GROQ_API_KEY_2")
-    llm = ChatGroq(model=model_name, temperature=0, api_key=api_key, max_retries=2)
     langfuse_handler = create_langfuse_handler()
     mcp_client = MultiServerMCPClient(server_connection())
 
     async with mcp_client.session("mcp_tools") as session:
         tools = await load_mcp_tools(session)
-        graph = build_graph(tools, llm)
-        app = create_slack_app(graph, langfuse_handler)
+        checkpointer = MemorySaver()
+        graphs = [
+            build_graph(
+                tools,
+                ChatGroq(
+                    model=model_name,
+                    temperature=0,
+                    api_key=SecretStr(api_key),
+                    max_retries=2,
+                ),
+                checkpointer=checkpointer,
+            )
+            for api_key in groq_keys
+        ]
+        app = create_slack_app(graphs, langfuse_handler)
         info = await app.client.auth_test()
         print("Bot user:", info["user"], "| user_id:", info["user_id"], "| team:", info["team"])
         handler = AsyncSocketModeHandler(app, os.environ["SLACK_APP_TOKEN"])
