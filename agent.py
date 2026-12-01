@@ -87,7 +87,7 @@ def server_connection() -> dict:
                 "transport": "streamable_http",
                 "url": os.getenv("MCP_URL", "http://localhost:8000/mcp"),
                 "headers": {
-                    "Authorization": f"Bearer {os.environ.get('MCP_API_KEY', "infien")}",
+                    "Authorization": f"Bearer {os.environ['MCP_API_KEY']}",
                 },
             }
         }
