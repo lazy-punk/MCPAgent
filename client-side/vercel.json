@@ -1,0 +1,12 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "daemons": {
+    "slack-agent": {
+      "root": ".",
+      "entrypoint": "Dockerfile.vercel",
+      "instances": {
+        "iad1": 1
+      }
+    }
+  }
+}
