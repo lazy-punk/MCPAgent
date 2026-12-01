@@ -39,9 +39,11 @@ except ImportError:
 try:
     from slack_bolt.app.async_app import AsyncApp
     from slack_bolt.adapter.socket_mode.async_handler import AsyncSocketModeHandler
-except ImportError:
+    SLACK_IMPORT_ERROR = None
+except ImportError as exc:
     AsyncApp = None
     AsyncSocketModeHandler = None
+    SLACK_IMPORT_ERROR = exc
 
 ROOT = Path(__file__).resolve().parent
 load_dotenv(ROOT / ".env")
@@ -189,8 +191,8 @@ def create_slack_app(graph, langfuse_handler=None):
     """Create the Slack Bolt app and register mention/DM listeners."""
     if AsyncApp is None:
         raise RuntimeError(
-            "Slack Bolt is not installed. Install slack-bolt in the LangChain environment "
-            "before running slack_agent.py."
+            f"Slack dependencies could not be imported: {SLACK_IMPORT_ERROR}. "
+            "Install the dependencies from requirements.slack.txt before running slack_agent.py."
         )
 
     app = AsyncApp(token=os.environ["SLACK_BOT_TOKEN"])
@@ -228,8 +230,8 @@ def create_slack_app(graph, langfuse_handler=None):
 async def main(model_name: str) -> None:
     if AsyncSocketModeHandler is None:
         sys.exit(
-            "Slack Bolt is not installed. Install slack-bolt in "
-            "C:\\vscode\\.langchain before running this file."
+            f"Slack dependencies could not be imported: {SLACK_IMPORT_ERROR}. "
+            "Install the dependencies from requirements.slack.txt before running this file."
         )
 
     groq_key = os.getenv("GROQ_API_KEY") or os.getenv("GROQ_API_KEY_2")
