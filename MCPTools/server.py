@@ -29,11 +29,6 @@ mcp = FastMCP(
     port=int(os.getenv("MCP_PORT", "8000")),
     stateless_http=True,
     token_verifier=ApiKeyVerifier(os.environ["MCP_API_KEY"]),
-    auth=AuthSettings(
-        issuer_url=AnyHttpUrl(os.getenv("MCP_ISSUER_URL", "https://auth.example.com")),
-        resource_server_url=AnyHttpUrl(PUBLIC_URL),
-        required_scopes=["user"],
-    ),
 )
 
 print("AUTH ENABLED:", mcp._token_verifier is not None, flush=True)
