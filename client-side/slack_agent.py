@@ -47,7 +47,7 @@ ROOT = Path(__file__).resolve().parent
 load_dotenv(ROOT / ".env")
 
 DEFAULT_MODEL = os.getenv("GROQ_MODEL", "openai/gpt-oss-20b")
-RECURSION_LIMIT = 25
+RECURSION_LIMIT = 5
 MAX_HISTORY_MESSAGES = 5
 
 
