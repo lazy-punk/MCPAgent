@@ -1,14 +1,5 @@
 """Slack channel adapter for the LangGraph MCP agent.
 
-This file is intentionally separate from ``agent.py``. It replaces the CLI input
-loop with Slack Socket Mode while reusing the same model, graph, MCP server, and
-Langfuse configuration patterns.
-
-Packages are intentionally not installed by this file. To run it later, install
-Slack Bolt into the LangChain/LangGraph environment and start it with:
-
-    C:\\vscode\\.langchain\\Scripts\\python.exe slack_agent.py
-
 Required environment variables:
 
     GROQ_API_KEY or GROQ_API_KEY_2
