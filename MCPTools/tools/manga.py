@@ -198,7 +198,7 @@ def get_summarized_manga_info(title: str, tags: bool = False) -> Dict[str, str]:
     try:
         # Call OpenAI API through OpenRouter
         response = open_router_open_api_client.chat.completions.create(
-            model="deepseek/deepseek-r1-0528-qwen3-8b:free",
+            model="liquid/lfm-3-1.7b:free",
             messages=[
                 {"role": "system", "content": system_message},
                 {"role": "user", "content": f"Please summarize this manga information: {manga_info['result']}"}
