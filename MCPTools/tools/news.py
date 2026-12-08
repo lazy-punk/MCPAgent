@@ -159,7 +159,7 @@ When claims come from an article, cite it using its reference number, such as [1
 Do not include a separate bibliography or URLs in the summary.
 If the articles do not establish the answer, say that clearly."""
     article_text = "\n\n".join(
-        f"[{index}] {article['title']}\n{article['body']}"
+        f"[{index}] {article['body']}"
         for index, article in enumerate(completed_results, start=1)
     )
     user_prompt = f"Intent: {normalized_intent}\n\nArticles:\n{article_text}"
