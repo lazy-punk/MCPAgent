@@ -79,11 +79,16 @@ def air_quality(so2, no2, pm10, pm2_5, o3, co):
             
     return worst_quality
 
-def get_air_quality(request: dict[str, Any]) -> dict[str, Any]:
+def get_air_quality(request: dict[str, Any]) -> str:
+    """Classify air quality when the response contains pollutant data.
+
+    WeatherAPI does not include ``air_quality`` in every response section;
+    daily forecast records may omit it even when the request includes
+    ``aqi=yes``. Return a clear marker instead of raising ``KeyError``.
     """
-    Fetches air quality data from the AirQualityAPI.
-    """
-    data = request['air_quality']
+    data = request.get("air_quality")
+    if not isinstance(data, dict):
+        return "Unavailable"
     so2 = round(data['so2'], 3)
     no2 = round(data['no2'], 3)
     pm10 = round(data['pm10'], 3)

@@ -8,20 +8,20 @@ import os
 from ..server import mcp
 from ..loader import *
 
-from typing import Dict
+from typing import Any
 import requests
 
 
 @mcp.tool()
-def get_credits() -> Dict[str, str]:
+def get_credits() -> dict[str, Any]:
     """
     This function returns the remaining credits for the Firecrawl API.
     Args:
         None
     Returns:
-        str: A string of the remaining credits.
+        A JSON object containing the credit status, usage data, and warnings.
     """
-    url = "https://api.firecrawl.dev/v1/team/credit-usage"
+    url = "https://api.firecrawl.dev/v2/team/credit-usage"
     headers = {
         "Authorization": f"Bearer {firecrawl_api_key}"
     }

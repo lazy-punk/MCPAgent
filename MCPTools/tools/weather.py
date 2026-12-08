@@ -10,6 +10,7 @@ from ..loader import *
 from typing import Dict, Any
 import requests
 from ..get_weather import *
+
 @mcp.tool()
 def get_weather(city: str, current: Any = True, forecast: Any = False, days: Any = 1, forecast_type: str = "daily", day_for_hourly: Any = 0) -> dict[str, Any]:
     """
@@ -164,3 +165,92 @@ def get_weather(city: str, current: Any = True, forecast: Any = False, days: Any
             return {"error": "Either current or forecast (or both) must be True"}
     except Exception as e:
         return {"error": str(e)}
+
+
+NOMINATIM_URL = "https://nominatim.openstreetmap.org/search"
+OSRM_BASE_URL = "https://router.project-osrm.org/route/v1/driving"
+HEADERS = {"User-Agent": "RouteWeatherChecker/1.0"}
+
+
+def _geocode_city(city: str) -> dict:
+    resp = requests.get(
+        NOMINATIM_URL,
+        params={"q": city, "format": "json", "limit": 1},
+        headers=HEADERS,
+        timeout=15.0,
+    )
+    resp.raise_for_status()
+    results = resp.json()
+    if not results:
+        raise ValueError(f"City not found: {city}")
+    
+    top = results[0]
+    return {
+        "query": city,
+        "resolved_name": top.get("display_name", city),
+        "lat": float(top["lat"]),
+        "lon": float(top["lon"]),
+    }
+
+
+def _sample_coords(coords: list[list[float]], step: int = 25) -> list[list[float]]:
+    sampled = coords[::step]
+    if coords and coords[-1] not in sampled:
+        sampled.append(coords[-1])
+    return [[round(lon, 4), round(lat, 4)] for lon, lat in sampled]
+
+@mcp.tool()
+def get_driving_route(
+    start_city: str,
+    end_city: str,
+    include_waypoints: bool = False,
+) -> dict:
+    """Find the fastest driving route between two cities.
+
+    Geocodes both city names with OpenStreetMap Nominatim and then uses the
+    OSRM driving router. Use city names that are specific enough to identify
+    the intended location, such as ``"London"`` and ``"Manchester"``.
+
+    Args:
+        start_city: Starting city or location, optionally including a country.
+        end_city: Destination city or location, optionally including a country.
+
+    Returns:
+        A dictionary containing the resolved origin and destination, route
+        distance in kilometres, duration in hours, and optional sampled
+        waypoints. If routing fails, returns an ``error`` field.
+    """
+    include_waypoints = False
+    origin = _geocode_city(start_city)
+    destination = _geocode_city(end_city)
+    
+    url = (
+        f"{OSRM_BASE_URL}/"
+        f"{origin['lon']},{origin['lat']};{destination['lon']},{destination['lat']}"
+    )
+    params = {
+        "overview": "full" if include_waypoints else "false",
+        "geometries": "geojson",
+        "steps": "false",
+    }
+    
+    resp = requests.get(url, params=params, headers=HEADERS, timeout=15.0)
+    resp.raise_for_status()
+    data = resp.json()
+    
+    if data.get("code") != "Ok" or not data.get("routes"):
+        return {"error": f"Routing failed: {data.get('code')}"}
+    
+    route = data["routes"][0]
+    result = {
+        "origin": origin["resolved_name"],
+        "destination": destination["resolved_name"],
+        "distance_km": round(route["distance"] / 1000, 2),
+        "duration_hours": round(route["duration"] / 3600, 2),
+    }
+    
+    if include_waypoints:
+        coords = route.get("geometry", {}).get("coordinates", [])
+        result["waypoints_lon_lat"] = _sample_coords(coords, step=30)
+    
+    return result
