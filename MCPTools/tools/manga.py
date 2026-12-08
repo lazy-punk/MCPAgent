@@ -1,6 +1,6 @@
 from bs4 import BeautifulSoup
 import requests
-from typing import List, Dict, Optional, Union
+from typing import List, Dict, Optional, Union, Any
 from pydantic import BaseModel
 from datetime import datetime
 import openai
@@ -173,7 +173,7 @@ def get_manga_info_json(title: List[Manga], tags: bool = False) -> Dict[str, str
         "result": "\n".join(data)
         }
 @mcp.tool()
-def get_summarized_manga_info(title: str, tags: bool = False) -> Dict[str, str]:
+def get_summarized_manga_info(title: str, tags: bool = False) -> Dict[str, Any]:
     """
     Get summarized Manga, Manhwa, Manhua information from Mangadex
     Args:
