@@ -24,5 +24,8 @@ firecrawl_api_key = os.getenv("FIRECRAWL_SANE_API")
 firecrawl_web_search_app = FirecrawlApp(api_key=firecrawl_api_key)
 open_router_open_api_client = OpenAI(api_key=os.getenv("OPENROUTER"), base_url="https://openrouter.ai/api/v1")
 exa_api_key = os.getenv('EXA')
+the_guardian_api = os.getenv("THE_GUARDIAN_API")
+guardian_search_limit = os.getenv("GUARDIAN_SEARCH_LIMIT", 10)
+groq_news_api_key = os.getenv("GROQ_API_KEY_NEWS")
 
 exa_endpoint = "https://api.exa.ai/research/v0/tasks"
